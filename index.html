@@ -825,6 +825,13 @@
                         class="self-end px-4 py-2 bg-white hover:bg-slate-50 active:scale-[0.98] text-slate-700 text-xs font-bold rounded-lg border border-slate-300 transition">
                         🖨 Imprimir evaluaciones
                     </button>
+                    <!-- La hoja tal como la llenó el docente: una página por evaluación,
+                         con su escala, sus comentarios y espacio para las firmas. Es la
+                         constancia física que pide la facultad. -->
+                    <button id="btnImprimirOriginales" onclick="imprimirEvaluacionesOriginales()"
+                        class="self-end px-4 py-2 bg-slate-800 hover:bg-slate-700 active:scale-[0.98] text-white text-xs font-bold rounded-lg transition">
+                        📑 Imprimir evaluaciones (formato original)
+                    </button>
                     <div id="resumenContador" class="ml-auto self-center text-xs text-slate-400 font-medium"></div>
                 </div>
                 <!-- Leyenda -->
@@ -5078,7 +5085,46 @@ var IMPRESION = (function () {
 '  font-size: 9px; color: #64748b; text-align: center; }',
 '#zonaImpresion .imp-pie { margin-top: 14px; font-size: 8.5px; color: #94a3b8;',
 '  border-top: 1px solid #e2e8f0; padding-top: 5px; }',
-'#zonaImpresion .imp-vacio { font-style: italic; color: #94a3b8; padding: 10px 0; }'
+'#zonaImpresion .imp-vacio { font-style: italic; color: #94a3b8; padding: 10px 0; }',
+
+/* ── Facsímil de la hoja que llenó el docente ────────────────────────────
+   Reproduce el formulario tal cual se ve en pantalla: la banda de color de
+   cada tipo de evaluación, los campos, cada ítem con su descripción y su
+   escala, los comentarios y el recuadro oscuro de la puntuación. Es la
+   prueba física de la evaluación, así que lleva además las firmas. */
+'#zonaImpresion .imp-orig { page-break-inside: avoid;',
+'  border: 1px solid #e2e8f0; border-radius: 14px; overflow: hidden; }',
+'#zonaImpresion .imp-orig-cab { color: #fff; padding: 13px 18px; }',
+'#zonaImpresion .imp-orig-tit { font-size: 16px; font-weight: 800; }',
+'#zonaImpresion .imp-orig-sub { font-size: 10px; opacity: .85; margin-top: 2px; }',
+'#zonaImpresion .imp-orig-cuerpo { padding: 14px 18px 16px; }',
+'#zonaImpresion .imp-orig-campo { margin-bottom: 9px; }',
+'#zonaImpresion .imp-orig-rot { font-size: 8.5px; font-weight: 800; text-transform: uppercase;',
+'  letter-spacing: .06em; color: #64748b; margin-bottom: 3px; }',
+'#zonaImpresion .imp-orig-dato { border: 1px solid #cbd5e1; border-radius: 8px;',
+'  padding: 6px 10px; font-size: 11px; color: #000; min-height: 25px; }',
+'#zonaImpresion .imp-orig-fila { display: flex; gap: 12px; }',
+'#zonaImpresion .imp-orig-fila > div { flex: 1; }',
+'#zonaImpresion .imp-orig-item { border: 1px solid #e2e8f0; border-radius: 10px;',
+'  padding: 9px 12px; margin-bottom: 8px; page-break-inside: avoid; }',
+'#zonaImpresion .imp-orig-item-n { font-size: 8.5px; font-weight: 800; text-transform: uppercase;',
+'  letter-spacing: .07em; margin-bottom: 2px; }',
+'#zonaImpresion .imp-orig-item-tit { font-size: 11.5px; font-weight: 700; color: #0f172a; }',
+'#zonaImpresion .imp-orig-item-des { font-size: 9.5px; color: #64748b; font-style: italic; margin-top: 2px; }',
+'#zonaImpresion .imp-orig-item-esc { font-size: 9px; margin-top: 3px; }',
+'#zonaImpresion .imp-orig-item-val { margin-top: 6px; display: flex; align-items: baseline; gap: 8px; }',
+'#zonaImpresion .imp-orig-caja { border: 1.5px solid #334155; border-radius: 8px;',
+'  min-width: 52px; text-align: center; padding: 3px 9px; font-size: 15px; font-weight: 800; color: #000; }',
+'#zonaImpresion .imp-orig-de { font-size: 10px; color: #475569; }',
+'#zonaImpresion .imp-orig-com { border: 1px solid #cbd5e1; border-radius: 8px; padding: 7px 10px;',
+'  font-size: 10.5px; color: #000; min-height: 34px; white-space: pre-wrap; }',
+'#zonaImpresion .imp-orig-total { background: #0f172a; color: #fff; border-radius: 10px;',
+'  padding: 11px 16px; margin-top: 12px; display: flex; justify-content: space-between;',
+'  align-items: center; }',
+'#zonaImpresion .imp-orig-total .r { font-size: 9px; text-transform: uppercase; letter-spacing: .07em;',
+'  opacity: .75; }',
+'#zonaImpresion .imp-orig-total .n { font-size: 20px; font-weight: 800; }',
+'#zonaImpresion .imp-orig-total .p { font-size: 20px; font-weight: 800; }'
     ].join('\n');
 
     function asegurarEstilos() {
@@ -5316,6 +5362,215 @@ var IMPRESION = (function () {
              + '</div>';
     }
 
+    /* ══════════════════════════════════════════════════════════════════════
+       FACSÍMIL · la hoja tal como la llenó el docente
+       ══════════════════════════════════════════════════════════════════════
+       Lo que se imprime aquí no es un resumen: es el propio formulario de
+       evaluación con las respuestas puestas, para archivarlo o firmarlo como
+       prueba física de que la evaluación se hizo. Por eso cada descripción y
+       cada escala están copiadas, palabra por palabra, del formulario que ve
+       el docente en pantalla; si alguna vez cambia un formulario, hay que
+       cambiarlas también aquí.                                             */
+    var FORMULARIO = {
+        'Clases Programadas': {
+            color: '#312e81', sub: 'Residentes de Neurocirugía', estilo: 'num',
+            campoTema: 'Título / Tema de la presentación',
+            dom: [
+              { des: 'Ideas claras y concisas, figuras anatómicas y explicativas adecuadas.',
+                esc: '0 = No evaluable  |  10 = Excelente (máx. 10 pts)' },
+              { des: 'Artículos de alto impacto (últimos 5 años), metanálisis o guías indexadas.',
+                esc: '0 = Insuficiente  |  10 = Alta evidencia (máx. 10 pts)' },
+              { des: 'Solidez argumentativa, criterio neuroquirúrgico y respuestas con base científica.',
+                esc: '0 = No responde  |  10 = Experto (máx. 10 pts)' }] },
+        'Casos Clínicos y Artículos': {
+            color: '#312e81', sub: 'Residentes de Neurocirugía', estilo: 'num',
+            campoTema: 'Título / Tema de la presentación',
+            dom: [
+              { des: 'Ideas claras y concisas, figuras anatómicas y explicativas adecuadas.',
+                esc: '0 = No evaluable  |  7 = Excelente (máx. 7 pts)' },
+              { des: 'Artículos actualizados de alto impacto, metanálisis o guías indexadas.',
+                esc: '0 = Insuficiente  |  6 = Alta evidencia (máx. 6 pts)' },
+              { des: 'Solidez argumentativa, criterio neuroquirúrgico y respuestas con base científica.',
+                esc: '0 = No responde  |  7 = Experto (máx. 7 pts)' }] },
+        'Sesiones Diarias': {
+            color: '#1e40af', sub: 'Neurocirugía — Evaluación oral de la sesión', estilo: 'num',
+            campoTema: 'Sesión evaluada',
+            dom: [
+              { des: 'Dominio de la patología del caso y de su fundamento neuroquirúrgico.',
+                esc: '0 = Ausente  |  10 = Dominio y aplicación experta (vale 50 pts)' },
+              { des: 'Aporta al plan de manejo y discute la estrategia con criterio.',
+                esc: '0 = Ausente  |  10 = Aporta ideas clave y soluciones innovadoras (vale 50 pts)' }] },
+        'Sesiones Diarias escrita': {
+            color: '#1e40af', sub: 'Neurocirugía — Prueba escrita de la sesión', estilo: 'num',
+            campoTema: 'Sesión evaluada',
+            dom: [ { des: 'Nota de la prueba escrita aplicada en la sesión diaria.',
+                     esc: 'Calificación directa de 0 a 100 puntos' } ] },
+        'Práctica Quirúrgica': {
+            color: '#065f46', sub: 'Neurocirugía — Evaluación de desempeño en procedimientos reales',
+            estilo: 'item', campoTema: 'Tipo de procedimiento quirúrgico',
+            dom: [
+              { des: 'Estudio y preparación exhaustivos de la patología, correlación imagenológica y fundamentación del plan.', esc: '' },
+              { des: 'Disección de tejidos, posicionamiento, instrumental especializado y control de hemostasia.', esc: '' },
+              { des: 'Asepsia, manejo del estrés, comunicación con el equipo y toma de decisiones bajo supervisión; cumple las indicaciones de los docentes y realiza un adecuado seguimiento postoperatorio.', esc: '' }] },
+        'Clases de Investigación': {
+            color: '#134e4a', sub: 'Residentes de Neurocirugía', estilo: 'letra',
+            campoTema: 'Título / Tema de la presentación',
+            dom: [
+              { des: 'Ideas claras y concisas, secuencia lógica y material de apoyo adecuado.',
+                esc: 'Califique 0 – 10  |  Valor máximo: 35 pts' },
+              { des: 'Solidez argumentativa, criterio científico y respuestas con base en la evidencia.',
+                esc: 'Califique 0 – 10  |  Valor máximo: 35 pts' },
+              { des: 'Traslada la evidencia a la toma de decisiones clínicas y al diseño de investigación.',
+                esc: 'Califique 0 – 10  |  Valor máximo: 30 pts' }] },
+        'Avances de Tesis': {
+            color: '#134e4a', sub: 'Residentes de Neurocirugía', estilo: 'letra',
+            campoTema: 'Título del trabajo de investigación',
+            dom: [
+              { des: 'Ideas claras y concisas, secuencia lógica y material de apoyo adecuado.',
+                esc: 'Califique 0 – 10  |  Valor máximo: 25 pts' },
+              { des: 'Solidez argumentativa, criterio científico y respuestas con base en la evidencia.',
+                esc: 'Califique 0 – 10  |  Valor máximo: 25 pts' },
+              { des: 'Rigor metodológico, avance real respecto a la entrega anterior y utilidad de los hallazgos.',
+                esc: 'Califique 0 – 10  |  Valor máximo: 50 pts' }] },
+        'Examen': {
+            color: '#5b21b6', sub: 'Neurocirugía — Examen escrito de módulo', estilo: 'num',
+            campoTema: 'Examen', dom: [
+              { des: 'Nota obtenida en el examen escrito del módulo.',
+                esc: 'Calificación directa de 0 a 100 puntos' } ] }
+    };
+
+    var ROMANOS_ITEM = ['1', '2', '3', '4', '5'];
+    var LETRAS_ITEM  = ['a', 'b', 'c', 'd', 'e'];
+
+    /** Rótulo de un ítem según el estilo del formulario original. */
+    function rotuloItem(estilo, i, max) {
+        if (estilo === 'item')  return 'Ítem ' + (i + 1) + ' · Máx. ' + max + ' pts';
+        if (estilo === 'letra') return LETRAS_ITEM[i] + ')';
+        return ROMANOS_ITEM[i] + '.';
+    }
+
+    /** Una evaluación, impresa como el formulario que llenó el docente. */
+    function fichaOriginalHTML(r) {
+        var d  = dominiosDe(r);
+        var fm = FORMULARIO[d.hoja] || FORMULARIO['Clases Programadas'];
+        var p  = NOTAS_CANON.pct(r);
+
+        var campo = function (rot, val) {
+            return '<div class="imp-orig-campo"><div class="imp-orig-rot">' + esc(rot) + '</div>'
+                 + '<div class="imp-orig-dato">' + esc(val || '—') + '</div></div>';
+        };
+
+        // En la hoja el año viene como «R5» o «V»; el formulario lo enseña
+        // como «V año», y la constancia debe leerse igual que el original.
+        var anioTexto = (function () {
+            var a = NOTAS_CANON.anioRomano(r.anoResidencia);
+            return a ? a + ' año' : (r.anoResidencia || '');
+        })();
+
+        var suma = 0, hay = false, items = '';
+        d.def.dominios.forEach(function (def, i) {
+            var v   = d.vals[i];
+            var cfg = fm.dom[i] || { des: '', esc: '' };
+            if (v !== null) { hay = true; suma += v; }
+            var rot = rotuloItem(fm.estilo, i, def[1]);
+            items += '<div class="imp-orig-item" style="border-left:4px solid ' + fm.color + ';">'
+                  +    (fm.estilo === 'item'
+                          ? '<div class="imp-orig-item-n" style="color:' + fm.color + ';">'
+                            + esc(rot) + '</div><div class="imp-orig-item-tit">' + esc(def[0]) + '</div>'
+                          : '<div class="imp-orig-item-tit">' + esc(rot) + ' ' + esc(def[0]) + '</div>')
+                  +    (cfg.des ? '<div class="imp-orig-item-des">' + esc(cfg.des) + '</div>' : '')
+                  +    (cfg.esc ? '<div class="imp-orig-item-esc" style="color:' + fm.color + ';">'
+                                  + esc(cfg.esc) + '</div>' : '')
+                  +    '<div class="imp-orig-item-val">'
+                  +      '<span class="imp-orig-caja">' + (v === null ? '—' : v) + '</span>'
+                  +      '<span class="imp-orig-de">de ' + def[1] + ' puntos</span>'
+                  +    '</div>'
+                  +  '</div>';
+        });
+
+        var com = String(r.comentarios || r.observaciones || '').trim();
+        var tot = hay ? suma : num(r.total);
+
+        return '<div class="imp-hoja imp-orig-pag"><div class="imp-orig">'
+             + '<div class="imp-orig-cab" style="background:' + fm.color + ';">'
+             +   '<div class="imp-orig-tit">' + esc(d.def.titulo || d.hoja) + '</div>'
+             +   '<div class="imp-orig-sub">' + esc(fm.sub) + '</div>'
+             + '</div>'
+             + '<div class="imp-orig-cuerpo">'
+             +   campo('Fecha de evaluación', r.fecha)
+             +   '<div class="imp-orig-fila">'
+             +     campo('Año de residencia', anioTexto)
+             +     campo('Residente', r.nombreResidente)
+             +   '</div>'
+             +   campo('Especialista evaluador', r.especialista)
+             +   campo(fm.campoTema, r.tema || r.surgeryType)
+             +   items
+             +   '<div class="imp-orig-campo" style="margin-top:10px;">'
+             +     '<div class="imp-orig-rot">Comentarios y sugerencias</div>'
+             +     '<div class="imp-orig-com">' + esc(com || '—') + '</div>'
+             +   '</div>'
+             +   '<div class="imp-orig-total">'
+             +     '<span><span class="r">Puntuación total</span><br>'
+             +       '<span class="n">' + (tot === null ? '—' : tot) + '</span>'
+             +       '<span style="opacity:.75;"> / ' + d.def.total + ' pts</span></span>'
+             +     '<span class="p">' + nota(p) + '</span>'
+             +   '</div>'
+             +   '<div class="imp-firma">'
+             +     '<div>Firma del especialista evaluador</div>'
+             +     '<div>Firma del residente evaluado</div>'
+             +   '</div>'
+             + '</div>'
+             + '</div></div>';
+    }
+
+    /**
+     * Todas las evaluaciones de un residente, cada una en su hoja, en el
+     * formato del formulario original. Lleva delante una portadilla que dice
+     * de quién son y cuántas, para que el legajo se pueda archivar.
+     */
+    function fichasOriginalesHTML(o) {
+        var filas = (o.filas || []).slice();
+        var ordFecha = function (f) {
+            var s = String(f || '');
+            var p = s.split('/');
+            if (p.length === 3) return p[2] + p[1] + p[0];
+            return s.replace(/-/g, '');            // «2026-10-19» ya ordena solo
+        };
+        filas.sort(function (a, b) {
+            var c = ordFecha(a.fecha).localeCompare(ordFecha(b.fecha));
+            if (c) return c;
+            return ORDEN_HOJAS.indexOf(hojaDe(a)) - ORDEN_HOJAS.indexOf(hojaDe(b));
+        });
+
+        var portada = '<div class="imp-hoja">'
+                    + membrete('Evaluaciones en su formato original')
+                    + identificacion(o.residente, o.anio, o.modulo,
+                                     plural(filas.length, 'evaluación', 'evaluaciones'))
+                    + '<p style="font-size:10px;color:#334155;margin:10px 0 0;">'
+                    + 'Cada hoja que sigue reproduce el formulario que llenó el especialista '
+                    + 'evaluador, con las puntuaciones y los comentarios tal como se registraron. '
+                    + 'Sirve como constancia física de la evaluación.</p>';
+
+        if (!filas.length) {
+            return portada + '<p class="imp-vacio">No hay ninguna evaluación registrada '
+                 + 'en este periodo.</p></div>';
+        }
+
+        var h = portada + '<table style="margin-top:12px;"><tbody>';
+        filas.forEach(function (r, i) {
+            h += '<tr><td style="width:24px;color:#334155;">' + (i + 1) + '</td>'
+              +  '<td style="white-space:nowrap;color:#334155;">' + esc(r.fecha) + '</td>'
+              +  '<td style="color:#000;">' + esc(hojaDe(r)) + '</td>'
+              +  '<td style="color:#334155;">' + esc(r.especialista) + '</td>'
+              +  '<td style="text-align:right;font-weight:700;color:'
+              +    tinta(NOTAS_CANON.pct(r)) + ';">' + nota(NOTAS_CANON.pct(r)) + '</td></tr>';
+        });
+        h += '</tbody></table></div>';
+
+        filas.forEach(function (r) { h += fichaOriginalHTML(r); });
+        return h;
+    }
+
     function evaluacionesHTML(o) {
         var filas = (o.filas || []).slice();
         var h = '<div class="imp-hoja">'
@@ -5388,7 +5643,9 @@ var IMPRESION = (function () {
 
     return { VERSION: VERSION, HOJAS: HOJAS, hojaDe: hojaDe, dominiosDe: dominiosDe,
              avanceHTML: avanceHTML, evaluacionesHTML: evaluacionesHTML,
-             fichaHTML: fichaHTML, imprimir: imprimir, esc: esc };
+             fichaHTML: fichaHTML, fichaOriginalHTML: fichaOriginalHTML,
+             fichasOriginalesHTML: fichasOriginalesHTML,
+             FORMULARIO: FORMULARIO, imprimir: imprimir, esc: esc };
 })();
 
 /* ══════════════ FIN DEL BLOQUE CANÓNICO DE CÁLCULO DE NOTAS ══════════════ */
@@ -5980,6 +6237,27 @@ var IMPRESION = (function () {
                     residente: d.residente, anio: d.anio, modulo: d.modulo, filas: d.filas
                 });
             }).join('');
+            IMPRESION.imprimir(doc);
+        }
+
+        /**
+         * Las evaluaciones en el formato del formulario original: una página
+         * por evaluación, con la escala y los comentarios del docente y un
+         * espacio para las firmas. Respeta el residente y el módulo elegidos
+         * arriba, así que sirve tanto para un residente suelto como para todo
+         * el servicio, y tanto para un módulo como para el curso entero.
+         */
+        function imprimirEvaluacionesOriginales(soloRes, soloAnio) {
+            if (!_hayDatosResumen()) return;
+            var selMod = document.getElementById('filtroModuloResumen').value;
+            var lista  = _residentesImprimibles(selMod, soloRes, soloAnio);
+            var doc = lista.map(function (x) {
+                var d = _datosImpresion(x.res, x.anio, selMod);
+                return IMPRESION.fichasOriginalesHTML({
+                    residente: d.residente, anio: d.anio, modulo: d.modulo, filas: d.filas
+                });
+            }).join('');
+            if (!doc) { alert('No hay evaluaciones que imprimir con los filtros elegidos.'); return; }
             IMPRESION.imprimir(doc);
         }
 
